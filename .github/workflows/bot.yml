@@ -1,1 +1,46 @@
+name: OLX bot
 
+on:
+  schedule:
+    - cron: "7 * * * *"   # har soatda (soatning 7-daqiqasida)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Sinov rejimi (kanalga yubormaydi, faqat logga yozadi)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: olx-bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Botni ishga tushirish
+        run: python bot.py
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ vars.CHANNEL_ID }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+
+      - name: Ko'rilgan e'lonlarni saqlash
+        if: always()
+        run: |
+          git config user.name "olx-bot"
+          git config user.email "olx-bot@users.noreply.github.com"
+          git add seen.json
+          git diff --cached --quiet || (git commit -m "seen.json yangilandi" && git push)
